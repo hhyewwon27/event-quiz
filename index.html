@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Quiz</title>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #fff;
+    }
+
+    /* 인트로 전체 클릭 영역 */
+    #introScreen{
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    #quizScreen{
+      min-height: 100vh;
+    }
+
+    /* ===============================
+       인트로 배경
+       =============================== */
+    .intro-bg {
+      background-image: url("intro.jpg");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: contain;
+      background-color: #000;
+      min-height: 100vh;
+    }
+
+    /* ===============================
+       퀴즈 배경
+       =============================== */
+    .quiz-bg {
+      background-image: url("quiz.jpg");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: cover;
+      background-color: #000;
+      min-height: 100vh;
+    }
+
+    /* 인트로 안내 */
+    .hint {
+      position: fixed;
+      left: 0; right: 0; bottom: 24px;
+      text-align: center;
+      color: rgba(255,255,255,.9);
+      font-size: 14px;
+      text-shadow: 0 2px 10px rgba(0,0,0,.8);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* 생일 축하 텍스트 */
+    .msg {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #fff;
+      font-weight: 900;
+      font-size: clamp(42px, 7vw, 92px);
+      text-shadow: 0 6px 24px rgba(0,0,0,.85);
+      user-select: none;
+      pointer-events: none;
+    }
+    .msg.show { display: flex; }
+
+    /* ===============================
+       퀴즈 UI (핑크 테마)
+       =============================== */
+    .quiz-wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 16px 120px;
+    }
+
+    .card {
+      border-radius: 22px;
+      padding: 24px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: linear-gradient(
+        135deg,
+        rgba(255, 92, 164, 0.42),
+        rgba(255, 184, 216, 0.28)
+      );
+      backdrop-filter: blur(8px);
+      box-shadow: 0 18px 60px rgba(0,0,0,0.35);
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      border-radius: 16px;
+      padding: 14px 16px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s;
+      letter-spacing: 0.2px;
+    }
+    .btn:hover { background: rgba(255,255,255,0.28); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0px) scale(0.99); }
+    .btn + .btn { margin-top: 10px; }
+
+    .correct { background: rgba(255, 120, 200, 0.75) !important; }
+    .wrong   { background: rgba(255, 90, 110, 0.65) !important; }
+
+    .hidden { display: none; }
+
+    /* 정답/오답 랜덤 멘트 토스트 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 18px;
+      transform: translateX(-50%);
+      padding: 12px 16px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+      background: rgba(255, 110, 190, 0.45);
+      border: 1px solid rgba(255,255,255,0.35);
+      box-shadow: 0 14px 40px rgba(0,0,0,0.35);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s, transform .18s;
+      z-index: 9999;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(6px);
+    }
+    .toast.ok   { background: rgba(255, 120, 210, 0.50); }
+    .toast.bad  { background: rgba(255, 90, 120, 0.50); }
+
+    /* 영상 모달 */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 10000;
+    }
+    .modal.show { display: flex; }
+
+    .modal-card {
+      width: min(920px, 100%);
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: linear-gradient(135deg, rgba(255,92,164,0.35), rgba(255,184,216,0.18));
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 70px rgba(0,0,0,0.45);
+    }
+    .modal-head {
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      font-weight: 900;
+    }
+    .close-btn {
+      width: auto;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .close-btn:hover { background: rgba(255,255,255,0.26); }
+
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #000;
+    }
+
+    /* 링크처럼 보이는 버튼(추가퀴즈/선물보기) */
+    .mini-btn {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-weight: 900;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      text-decoration: none;
+    }
+    .mini-btn:hover { background: rgba(255,255,255,0.28); }
+  </style>
+</head>
+
+<body class="intro-bg">
+
+  <!-- 토스트 -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ================== 인트로 화면 ================== -->
+  <section id="introScreen">
+    <div class="hint" id="hint">여기를 클릭하세뿡</div>
+    <div class="msg" id="msg">🎉 생일축하해!!! 🎂</div>
+  </section>
+
+  <!-- ================== 퀴즈 화면 ================== -->
+  <main id="quizScreen" class="hidden quiz-bg">
+    <div class="quiz-wrap">
+      <h2 style="font-size:32px; font-weight:900; margin-bottom:8px;">퀴즈</h2>
+      <p style="opacity:.9; margin-bottom:18px;">
+        퀴즈를 다 맞추면 선물이 있음!
+      </p>
+
+      <div class="card">
+        <p id="progress" style="margin-bottom:6px; opacity:.9; font-weight:800;">1 / 10</p>
+        <p id="question" style="margin-bottom:12px; font-weight:900; font-size:20px;"></p>
+        <div id="answers"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================== 선물 영상 모달 ================== -->
+  <div class="modal" id="giftModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>🎁 선물 영상</span>
+        <button class="close-btn" id="closeGift">닫기</button>
+      </div>
+      <!-- ✅ 같은 폴더에 gift.mp4 넣어두면 재생됨 -->
+      <video id="giftVideo" controls playsinline>
+        <source src="gift.mp4" type="video/mp4" />
+        이 브라우저에서는 영상 재생을 지원하지 않습니다.
+      </video>
+    </div>
+  </div>
+
+  <script>
+    /* ===============================
+       인트로 클릭 로직
+       =============================== */
+    const introScreen = document.getElementById("introScreen");
+    const hint = document.getElementById("hint");
+    const msg = document.getElementById("msg");
+    const quizScreen = document.getElementById("quizScreen");
+
+    let stage = 0;
+
+    introScreen.addEventListener("click", () => {
+      if (stage === 0) {
+        msg.classList.add("show");
+        hint.style.display = "none";
+        stage = 1;
+      } else if (stage === 1) {
+        introScreen.style.display = "none";
+        quizScreen.classList.remove("hidden");
+
+        document.body.classList.remove("intro-bg");
+        document.body.classList.add("quiz-bg");
+
+        stage = 2;
+        renderQuestion();
+      }
+    });
+
+    /* ===============================
+       퀴즈 데이터 (총 10문제)
+       =============================== */
+    const quizData = [
+      {
+        q: "혜원이가 제일 좋아하는 동물은?",
+        a: ["가나디", "냐옹이", "쿼카", "오고니", "전또니"],
+        correct: "오고니"
+      },
+      {
+        q: "혜원이가 좋아하는 숫자는?",
+        a: ["1", "3", "5", "7"],
+        correct: "3"
+      },
+      {
+        q: "우리가 사귄 날 날씨가 어떘나요?",
+        a: ["해가 쩅쩅", "비가 우르르쾅쾅", "우중충 흐릿흐릿", "너무 더워 헉헉"],
+        correct: "비가 우르르쾅쾅"
+      },
+      {
+        q: "혜원이가 제일 좋아하는 계절은?",
+        a: ["봄", "여름", "가을", "겨울"],
+        correct: "가을"
+      },
+      {
+        q: "혜원이가 이걸 만들기 시작한 날짜는?",
+        a: ["1월 19일", "2월 3일", "2월 11일", "1월 8일"],
+        correct: "1월 8일"
+      },
+      {
+        q: "혜원이의 최애 디저트는?",
+        a: ["마카롱", "케이크", "아이스크림", "쿠키"],
+        correct: "케이크"
+      },
+      {
+        q: "혜원이는 정우를 얼만큼 좋아할까?",
+        a: ["쪼오끔", "완전 마니!!", "적당히?ㅋ", "전혀"],
+        correct: "완전 마니!!"
+      },
+      {
+        q: "혜원이가 좋아하는 똥의 모양은?",
+        a: ["바나나똥", "무른똥", "토끼똥", "얇은똥"],
+        correct: "바나나똥"
+      },
+      {
+        q: "정우가 혜원이에게 사줄 생일선물은?",
+        a: ["400만원짜리 소니 카메라", "18k커플링", "반클리프 목걸이", "현금 100만원"],
+        correct: ["400만원짜리 소니 카메라", "18k커플링", "반클리프 목걸이", "현금 100만원"]
+      },
+      {
+        q: "내가 지금 제일 먹고싶은 것은?(작성일 기준)",
+        a: ["스초생", "두쫀쿠", "싸이버거", "생딸기주스"],
+        correct: "스초생"
+      }
+    ];
+
+    /* ===============================
+       ✅ 추가퀴즈 5문제 (원하면 내용 바꿔줘도 됨)
+       =============================== */
+    const extraQuizData = [
+      { q: "혜원이가 광주에서 살았던 동네는?", a: ["금호동", "풍암동", "봉선동", "동명동"], correct: "풍암동" },
+      { q: "혜원이가 제일 좋아하는 과자는?", a: ["빈츠", "비쵸비", "홈런볼", "초코송이"], correct: "홈런볼" },
+      { q: "혜원이가 좋아하는 향은?", a: ["달달", "시트러스", "우디", "머스크"], correct: "우디" },
+      { q: "이 웹은 무슨 언어로 만들어졌을까요?", a: ["자바", "C++", "파이썬", "html"], correct: "html" },
+      { q: "혜원이가 가장 좋아하는 애칭은?", a: ["공주", "아기", "보스", "마님"], correct: "아기" }
+    ];
+
+    /* ===============================
+       랜덤 멘트(토스트)
+       =============================== */
+    const correctMsgs = ["오~ 제법인데?", "맞았쒀!!!!", "똑또기네~~"];
+    const wrongMsgs   = ["줏고싶어?", "이걸 틀려?", "실망이야!!!"];
+
+    const toast = document.getElementById("toast");
+    let toastTimer = null;
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function showToast(text, ok=true) {
+      toast.textContent = text;
+      toast.classList.remove("ok", "bad");
+      toast.classList.add(ok ? "ok" : "bad");
+      toast.classList.add("show");
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 650);
+    }
+
+    /* ===============================
+       퀴즈 상태
+       =============================== */
+    let mode = "main"; // "main" | "extra"
+    let extraScore = 0;      // 추가퀴즈에서만 얻은 점수(0~50)
+    let extraCorrectCount = 0; // 추가퀴즈 맞춘 개수(0~5)
+    let current = 0;
+    let score = 0;
+
+    const questionEl = document.getElementById("question");
+    const answersEl = document.getElementById("answers");
+    const progressEl = document.getElementById("progress");
+
+    function getActiveData() {
+      return mode === "main" ? quizData : extraQuizData;
+    }
+
+    function renderQuestion() {
+      const data = getActiveData();
+      const q = data[current];
+
+      questionEl.textContent = q.q;
+
+      const total = data.length;
+      const label = mode === "main" ? `메인 ${current + 1} / ${total}` : `추가 ${current + 1} / ${total}`;
+      progressEl.textContent = label;
+
+      answersEl.innerHTML = "";
+
+      q.a.forEach(text => {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.textContent = text;
+        btn.addEventListener("click", () => checkAnswer(btn, text));
+        answersEl.appendChild(btn);
+      });
+    }
+
+    function checkAnswer(btn, selected) {
+      const data = getActiveData();
+      const correct = data[current].correct;
+      const buttons = document.querySelectorAll(".btn");
+
+      buttons.forEach(b => b.disabled = true);
+
+      // 단일/복수정답 모두 처리
+      const isCorrect = Array.isArray(correct)
+        ? correct.includes(selected)
+        : selected === correct;
+
+      if (isCorrect) {
+    score += 10; // 기존 총점(원하면 유지, 아니면 지워도 됨)
+
+    // ✅ 추가퀴즈에서는 추가 점수/정답개수 따로 기록
+    if (mode === "extra") {
+        extraScore += 10;
+        extraCorrectCount += 1;
+    }
+
+    btn.classList.add("correct");
+        showToast(pickRandom(correctMsgs), true);
+    } else {
+    btn.classList.add("wrong");
+        showToast(pickRandom(wrongMsgs), false);
+    }
+
+
+      // 정답 표시
+      buttons.forEach(b => {
+        if (Array.isArray(correct)) {
+          if (correct.includes(b.textContent)) b.classList.add("correct");
+        } else {
+          if (b.textContent === correct) b.classList.add("correct");
+        }
+      });
+
+      setTimeout(() => {
+        current++;
+        if (current < data.length) {
+          renderQuestion();
+        } else {
+          showFinish();
+        }
+      }, 750);
+    }
+
+    function startExtraQuiz() {
+        mode = "extra";
+        current = 0;
+        extraScore = 0;
+        extraCorrectCount = 0;
+        renderQuestion();
+    }
+
+
+    /* ===============================
+       종료 화면 + 조건 분기
+       =============================== */
+    function showFinish() {
+  // =========================
+  // ✅ 추가퀴즈 종료 판정
+  // =========================
+  if (mode === "extra") {
+    questionEl.textContent = `🎁 추가 퀴즈 종료!`;
+    progressEl.textContent = "";
+
+    // extraCorrectCount 는 추가퀴즈에서 맞춘 개수 (0~5)
+    if (extraCorrectCount >= 4) {
+      answersEl.innerHTML = `
+        <p style="margin-top:12px; font-weight:900; font-size:28px;">
+          추가퀴즈 정답: ${extraCorrectCount} / ${extraQuizData.length}
+        </p>
+        <p style="margin-top:8px; font-weight:900; font-size:20px;">
+          특별히 선물을 주도록 하겟어!!
+        </p>
+        <a class="mini-btn" id="giftBtn">선물보기</a>
+      `;
+
+      const giftBtn = document.getElementById("giftBtn");
+      giftBtn.addEventListener("click", openGift);
+      return;
+    }
+
+    // 3개 이하 정답이면 끝
+    answersEl.innerHTML = `
+      <p style="margin-top:12px; font-weight:900; font-size:22px; line-height:1.4;">
+        더 이상의 기회는 없어. 넌 끝이야. 생일도 안 축하해!!
+      </p>
+      <p style="margin-top:10px; font-weight:900; font-size:18px; opacity:.95;">
+        추가퀴즈 정답: ${extraCorrectCount} / ${extraQuizData.length}
+      </p>
+    `;
+    return;
+  }
+
+  // =========================
+  // ✅ 메인퀴즈 종료 판정
+  // =========================
+  let message = "";
+
+  if (score <= 50) {
+    message = "미쳣써??? 넌 선물 받을 자격이 없어!!!";
+  } else if (score >= 60 && score <= 70) {
+    message = "나에 대해 이렇게 모르다니.. 실망이야.. 선물은 고민해볼게";
+  } else if (score >= 80 && score <= 90) {
+    message = "조금 틀렸지만 선물은 주겟어..!!";
+  } else if (score === 100) {
+    message = "100점이라니!! 나를 너무 좋아하는 거 아니얏?ㅎㅎ 선물 받을 자격이 있군!";
+  } else {
+    // 51~59, 71~79 같은 구간도 대비
+    message = "음… 애매하군…";
+  }
+
+  questionEl.textContent = `🎁 퀴즈 종료!`;
+  progressEl.textContent = "";
+
+  // ✅ 메인퀴즈 70점 이하 → 추가퀴즈 버튼
+  const needExtra = score <= 70;
+
+  // ✅ 메인퀴즈 80점 이상 → 선물보기 버튼
+  const canGiftMain = score >= 80;
+
+  let extraBlock = "";
+  if (needExtra) {
+    extraBlock = `
+      <p style="margin-top:12px; font-weight:900; font-size:18px; line-height:1.4;">
+        선물을 받고 싶다면 추가 퀴즈를 풀어
+      </p>
+      <a class="mini-btn" id="startExtraBtn">추가퀴즈</a>
+    `;
+  }
+
+  let giftBlock = "";
+  if (canGiftMain) {
+    giftBlock = `
+      <a class="mini-btn" id="giftBtn">선물보기</a>
+    `;
+  }
+
+  answersEl.innerHTML = `
+    <p style="margin-top:12px; font-weight:900; font-size:28px;">
+      당신의 점수: ${score}점
+    </p>
+    <p style="margin-top:8px; font-weight:900; font-size:20px; line-height:1.35;">
+      ${message}
+    </p>
+    ${extraBlock}
+    ${giftBlock}
+  `;
+
+  const startExtraBtn = document.getElementById("startExtraBtn");
+  if (startExtraBtn) startExtraBtn.addEventListener("click", startExtraQuiz);
+
+  const giftBtn = document.getElementById("giftBtn");
+  if (giftBtn) giftBtn.addEventListener("click", openGift);
+}
+
+
+    /* ===============================
+       선물 영상 모달
+       =============================== */
+    const giftModal = document.getElementById("giftModal");
+    const closeGift = document.getElementById("closeGift");
+    const giftVideo = document.getElementById("giftVideo");
+
+    function openGift() {
+      giftModal.classList.add("show");
+      giftModal.setAttribute("aria-hidden", "false");
+      // 자동재생 원하면 아래 주석 해제(브라우저 정책에 따라 막힐 수 있음)
+      // giftVideo.play().catch(() => {});
+    }
+
+    function closeGiftModal() {
+      giftModal.classList.remove("show");
+      giftModal.setAttribute("aria-hidden", "true");
+      giftVideo.pause();
+      giftVideo.currentTime = 0;
+    }
+
+    closeGift.addEventListener("click", closeGiftModal);
+    giftModal.addEventListener("click", (e) => {
+      if (e.target === giftModal) closeGiftModal();
+    });
+  </script>
+</body>
+</html>
